@@ -72,11 +72,21 @@ def main():
         print("gate failure: entry contains control characters", file=sys.stderr)
         sys.exit(1)
 
-    out_dir = os.environ.get("OUTPUT_DIR", "/output")
-    os.makedirs(out_dir, exist_ok=True)
+    # Resolve relative OUTPUT_DIR values against the current directory
+    # so the written path is unambiguous in logs and error messages.
+    raw_out_dir = os.environ.get("OUTPUT_DIR", "/output").strip()
+    if not raw_out_dir:
+        print("gate failure: OUTPUT_DIR is set but empty", file=sys.stderr)
+        sys.exit(1)
+    out_dir = os.path.abspath(raw_out_dir)
     path = os.path.join(out_dir, "entry.txt")
-    with open(path, "w", encoding="utf-8", newline="") as handle:
-        handle.write(text)
+    try:
+        os.makedirs(out_dir, exist_ok=True)
+        with open(path, "w", encoding="utf-8", newline="") as handle:
+            handle.write(text)
+    except OSError as exc:
+        print("failed to write %s: %s" % (path, exc), file=sys.stderr)
+        sys.exit(1)
 
     with open(path, encoding="utf-8") as handle:
         written = handle.read()
